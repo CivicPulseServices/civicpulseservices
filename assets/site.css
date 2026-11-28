@@ -117,7 +117,7 @@ footer a{display:block;text-decoration:none;margin:4px 0}
 .admin-layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:26px;align-items:start}
 .admin-sidebar{display:grid;min-width:0;gap:5px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:16px}
 .admin-sidebar-title{margin:4px 10px 8px;color:var(--mute);font-size:.68rem;font-weight:700;letter-spacing:.12em}
-.admin-nav{width:100%;padding:10px 12px;border:0;border-radius:9px;background:transparent;color:var(--tx);font:500 .9rem Figtree,system-ui,sans-serif;text-align:left;cursor:pointer}
+.admin-nav{display:block;width:100%;padding:10px 12px;border:0;border-radius:9px;background:transparent;color:var(--tx);font:500 .9rem Figtree,system-ui,sans-serif;text-align:left;text-decoration:none;cursor:pointer}
 .admin-nav:hover,.admin-nav.active{background:var(--panel);color:var(--dtx)}
 .admin-content{min-width:0}
 .admin-page-heading{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:18px}
@@ -168,6 +168,10 @@ footer a{display:block;text-decoration:none;margin:4px 0}
 .survey-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
 .survey-grid label,.survey-section-scope,.survey-checkpoint label{display:block;color:var(--tx);font-size:.84rem;font-weight:600}
 .survey-grid input,.survey-grid select,.survey-panel textarea,.survey-checkpoint select,.survey-checkpoint textarea{margin-top:5px;background:var(--bg);color:var(--tx);border-color:var(--line)}
+.quotation-terms{display:block;margin-top:14px;color:var(--tx);font-size:.84rem;font-weight:600}
+.quotation-terms textarea{width:100%}
+#quotation-items{display:grid;gap:12px}
+.quotation-item .admin-cancel{margin-top:12px}
 .survey-scope-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin-top:14px}
 .survey-scope-grid label.survey-scope-option{display:flex;align-items:center;gap:10px;min-height:42px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;color:var(--tx);font-size:.86rem;cursor:pointer}
 .survey-scope-option span{color:var(--tx)}
