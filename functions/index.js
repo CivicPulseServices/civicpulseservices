@@ -8,6 +8,7 @@ const { defineSecret, defineString } = require('firebase-functions/params');
 const { onRequest } = require('firebase-functions/v2/https');
 const { calculateQuotation, createQuotationPdf, sendQuotationPdf, requestHash } = require('./quotation');
 const { deliverQuotation } = require('./quotation-delivery');
+const { validateRequest, verifyTurnstile, claimQuota, sendQuoteRequest } = require('./quote-request');
 
 initializeApp();
 
@@ -17,6 +18,7 @@ const surveyDrawingsDriveFolderId = defineString('SURVEY_DRAWINGS_DRIVE_FOLDER_I
 const gmailOAuthClientId = defineSecret('GMAIL_OAUTH_CLIENT_ID');
 const gmailOAuthClientSecret = defineSecret('GMAIL_OAUTH_CLIENT_SECRET');
 const gmailRefreshToken = defineSecret('GMAIL_REFRESH_TOKEN');
+const turnstileSecret = defineSecret('TURNSTILE_SECRET');
 
 const getGoogle = () => require('googleapis').google;
 
@@ -970,6 +972,61 @@ const mutateRecord = async (sheets, permission, body) => {
   });
   return { ok: true };
 };
+
+exports.quoteRequest = onRequest({
+  region: 'us-central1',
+  invoker: 'public',
+  maxInstances: 5,
+  secrets: [turnstileSecret, gmailOAuthClientId, gmailOAuthClientSecret, gmailRefreshToken],
+}, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const origin = req.get('origin') || '';
+  const allowedOrigins = new Set([
+    'https://civicpulseservices.com',
+    'https://www.civicpulseservices.com',
+    ...allowedWebOrigins.value().split(',').map((value) => value.trim()).filter(Boolean),
+  ]);
+  if (!origin || !allowedOrigins.has(origin)) {
+    res.status(403).json({ error: 'This website origin is not allowed.' });
+    return;
+  }
+  res.set('Access-Control-Allow-Origin', origin);
+  res.set('Vary', 'Origin');
+  res.set('Access-Control-Allow-Headers', 'Content-Type');
+  res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  if (req.method === 'OPTIONS') {
+    res.status(204).send('');
+    return;
+  }
+  if (req.method !== 'POST') {
+    res.status(405).json({ error: 'Method not allowed.' });
+    return;
+  }
+  try {
+    const data = validateRequest(req.body);
+    const secret = turnstileSecret.value();
+    await verifyTurnstile({ token: data.token, secret, hostname: new URL(origin).hostname });
+    const forwarded = String(req.get('x-forwarded-for') || '').split(',').map((entry) => entry.trim()).filter(Boolean);
+    const ip = forwarded.length ? forwarded[forwarded.length - 1] : req.ip;
+    await claimQuota({ db: getFirestore(), ip, secret });
+    try {
+      await sendQuoteRequest(data, {
+        clientId: gmailOAuthClientId.value(),
+        clientSecret: gmailOAuthClientSecret.value(),
+        refreshToken: gmailRefreshToken.value(),
+      });
+    } catch (error) {
+      console.error('Quote request email delivery could not be confirmed:', error);
+      res.status(502).json({ error: 'Delivery could not be confirmed. Please contact info@civicpulseservices.com before sending again.' });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (error) {
+    const status = Number(error.status) || 500;
+    if (status >= 500) console.error('Quote request failed before email delivery:', error);
+    res.status(status).json({ error: status >= 500 ? 'The request could not be sent. Please try again later or email info@civicpulseservices.com.' : error.message });
+  }
+});
 
 exports.adminApi = onRequest({
   region: 'us-central1',

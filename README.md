@@ -57,7 +57,7 @@ Marketing pages share styles and rendering in `assets/`. The admin portal uses F
 
 ## Known limits
 
-- The quote form opens the visitor's email app. It does not store enquiries. For a form that saves submissions, use a service such as Formspree or Netlify Forms.
+- The public quote/site survey request form sends an email through the `quoteRequest` Cloud Function after Turnstile verification; it does not store enquiry details. It requires the public request setup below and a deployed function. If delivery cannot be confirmed, visitors should contact the company before retrying.
 - The admin portal is not usable until the setup steps below are completed and the Cloud Function is deployed.
 - The dedicated Site survey page at `/admin/survey.html` is linked from the admin portal only after an authorized `site_admin` or `super_admin` signs in. Direct visits require the same Firebase sign-in, and the backend enforces the role and site restrictions.
 - The Site survey workflow lets authorized admins start a new survey or select an existing one to edit. It collects site and surveyor details first, then scope selections, then relevant checklist questions. Each question uses a fitting response control (single-choice radio buttons, multi-select checkboxes, or an inspection checkbox with a compact reading/detail field), and every question includes an Other option with a text box enabled when selected. A larger notes field appears at the end of each section. Final submissions update the same survey row when editing, generate a PDF on the backend, and email it to `info@civicpulseservices.com`. Surveys are stored in the restricted Google Sheet's `Site Surveys` tab; the backend creates this tab and its header row on first use. The form follows the supplied Integrated Site Survey checklist, filters relevant checkpoints from the quick scope selections, and supports two named additional scopes. Authorized survey admins can take or select up to ten site drawing photos; the backend stores them in a private, per-site Google Drive folder and proxies previews through the authenticated API.
@@ -67,6 +67,23 @@ Marketing pages share styles and rendering in `assets/`. The admin portal uses F
 - Never share the spreadsheet with site admins or public link users. They should use the portal; only trusted spreadsheet owners and the backend service account should have direct sheet access.
 - Do not store passwords, service-account keys, or OAuth client secrets in the sheet or browser code.
 - Pages are illustration-based. No external images are used.
+
+## Public quote and site survey request setup
+
+The form on the home and service pages sends to `info@civicpulseservices.com` through the Gmail API, with the visitor's address as `Reply-To`. It uses the existing Gmail secrets described below and a separate Cloudflare Turnstile widget. Verification is checked server-side, including the widget action and exact origin hostname.
+
+1. In Cloudflare Turnstile, register the widget's website hostnames, including `civicpulseservices.com` and `www.civicpulseservices.com`. The public site key is configured in `assets/site.js`. Add any preview or local-test hostname to the widget and add its exact origin to `ALLOWED_WEB_ORIGINS` in the ignored project environment file. Do not paste the Turnstile secret in source code or chat.
+2. Set the private widget secret using an interactive terminal:
+
+   ```powershell
+   firebase functions:secrets:set TURNSTILE_SECRET --project civic-pulse-services-bc10c
+   ```
+
+   Enter the secret at the prompt. The function also needs the existing `GMAIL_OAUTH_CLIENT_ID`, `GMAIL_OAUTH_CLIENT_SECRET` and `GMAIL_REFRESH_TOKEN` secrets, Gmail API access, and a working authorized sender mailbox.
+3. Create the default Firestore database and grant the `quoteRequest` runtime service account Firestore read/write access. Protect the `quoteRequestLimits` collection from direct browser reads and writes with Firestore rules. The backend applies a fixed-hour limit of 5 requests per client IP and 100 requests in total; shared IPs share a quota. Test the actual client IP behavior through the deployed Cloud Functions ingress before relying on the per-IP limit. Rate-limit records contain a keyed IP hash, counts and expiry time, not enquiry details. Enable a Firestore TTL policy on the `expiresAt` field of the `quoteRequestLimits` collection group to remove expired rate-limit records; TTL deletion is not immediate and may incur costs.
+4. Deploy the function with `firebase deploy --only functions:admin-api:quoteRequest --project civic-pulse-services-bc10c`, then deploy the updated static website. Test a real request and confirm it arrives in the mailbox and that replies address the visitor. A success message means Gmail accepted the message, not that it was delivered. If the function reports an uncertain delivery, check the mailbox before retrying.
+
+Run the focused checks with `node --test functions/quote-request.test.js`. They simulate Turnstile, Firestore and Gmail and do not verify deployed services.
 
 ## Admin portal setup
 
