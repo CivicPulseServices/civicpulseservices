@@ -53,7 +53,7 @@ const setup = () => {
   const stubs = {
     'firebase-admin/app': { initializeApp: () => {} },
     'firebase-admin/auth': { getAuth: () => ({ verifyIdToken: async () => ({ uid: 'user', email: 'admin@example.com', email_verified: true, firebase: { sign_in_provider: 'google.com' } }) }) },
-    'firebase-admin/firestore': { getFirestore: () => db },
+    'firebase-admin/firestore': { getFirestore: (id) => { assert.equal(id, 'default'); return db; } },
     'firebase-functions/params': { defineString: () => ({ value: () => '' }), defineSecret: () => ({ value: () => 'secret' }) },
     'firebase-functions/v2/https': { onRequest: (_options, handler) => handler },
     googleapis: { google: { auth: { GoogleAuth: class {} }, sheets: () => sheets } },

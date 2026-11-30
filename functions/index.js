@@ -21,6 +21,7 @@ const gmailRefreshToken = defineSecret('GMAIL_REFRESH_TOKEN');
 const turnstileSecret = defineSecret('TURNSTILE_SECRET');
 
 const getGoogle = () => require('googleapis').google;
+const getDatabase = () => getFirestore('default');
 
 const dataTabs = new Set([
   'Users',
@@ -276,7 +277,7 @@ const createQuotation = async (sheets, permission, identity, body) => {
   }
   const quotation = calculateQuotation(body.quotation);
   const hash = requestHash(siteId, surveyId, quotation);
-  const ref = getFirestore().collection('quotations').doc(id);
+  const ref = getDatabase().collection('quotations').doc(id);
   const existing = await ref.get();
   if (existing.exists) {
     if (existing.data().requestHash !== hash) {
@@ -307,7 +308,7 @@ const createQuotation = async (sheets, permission, identity, body) => {
     createdAt: new Date().toISOString(), createdBy: identity.email,
     status: 'draft', requestHash: hash, ...quotation,
   };
-  return getFirestore().runTransaction(async (transaction) => {
+  return getDatabase().runTransaction(async (transaction) => {
     const snapshot = await transaction.get(ref);
     if (snapshot.exists) {
       if (snapshot.data().requestHash !== hash) {
@@ -324,7 +325,7 @@ const createQuotation = async (sheets, permission, identity, body) => {
 
 const getQuotation = async (permission, id) => {
   requireQuotationAdmin(permission);
-  const snapshot = await getFirestore().collection('quotations').doc(quotationId(id)).get();
+  const snapshot = await getDatabase().collection('quotations').doc(quotationId(id)).get();
   if (!snapshot.exists) {
     const error = new Error('Quotation not found.');
     error.status = 404;
@@ -1008,7 +1009,7 @@ exports.quoteRequest = onRequest({
     await verifyTurnstile({ token: data.token, secret, hostname: new URL(origin).hostname });
     const forwarded = String(req.get('x-forwarded-for') || '').split(',').map((entry) => entry.trim()).filter(Boolean);
     const ip = forwarded.length ? forwarded[forwarded.length - 1] : req.ip;
-    await claimQuota({ db: getFirestore(), ip, secret });
+    await claimQuota({ db: getDatabase(), ip, secret });
     try {
       await sendQuoteRequest(data, {
         clientId: gmailOAuthClientId.value(),
@@ -1102,7 +1103,7 @@ exports.adminApi = onRequest({
           throw error;
         }
       }
-      let query = getFirestore().collection('quotations');
+      let query = getDatabase().collection('quotations');
       if (siteId !== '*') query = query.where('siteId', '==', siteId);
       const snapshot = await query.get();
       res.set('Cache-Control', 'private, no-store');
@@ -1125,7 +1126,7 @@ exports.adminApi = onRequest({
     if (req.method === 'POST' && req.path === '/quotations/send') {
       requireQuotationAdmin(permission);
       res.json(await deliverQuotation({
-        db: getFirestore(),
+        db: getDatabase(),
         id: quotationId(req.body?.id),
         send: sendQuotationPdf,
         credentials: {
