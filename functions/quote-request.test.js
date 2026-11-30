@@ -96,7 +96,7 @@ test('public endpoint enforces origin and validation before sending', async () =
   const implementation = require('./quote-request');
   const stubs = {
     'firebase-admin/app': { initializeApp: () => {} },
-    'firebase-admin/firestore': { getFirestore: () => mockDb() },
+    'firebase-admin/firestore': { getFirestore: (id) => { assert.equal(id, 'default'); return mockDb(); } },
     'firebase-admin/auth': { getAuth: () => ({}) },
     'firebase-functions/params': { defineString: () => ({ value: () => '' }), defineSecret: () => ({ value: () => 'secret' }) },
     'firebase-functions/v2/https': { onRequest: (_options, handler) => handler },
